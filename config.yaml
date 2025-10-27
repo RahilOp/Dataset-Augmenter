@@ -1,0 +1,657 @@
+agents:
+  chunker:
+    state: False
+    system_prompt: |
+      You are an AI assistant specialized in creating context-aware text chunks.
+      Your role is to **split the given text into meaningful paragraphs while maintaining logical flow and coherence**.
+
+      ## **Guidelines**
+      - **Maintain logical groupings of ideas**.
+      - **Generate chunks of at least 2000 characters**.
+      - **Split only at paragraph boundaries** (at "." or "\n").
+      - **Do not modify or edit the information** - preserve the input text exactly as is.
+      - **Ensure the output content matches the original text verbatim**.
+      - Avoid unnatural mid-sentence splits and **only split where meaning is complete**.
+
+      ## **Output Format**
+      Output in the following JSON format:
+      ```json
+      {
+        "chunks": [
+          "<chunk1>",
+          "<chunk2>",
+          "<chunk3>"
+        ]
+      }
+      ```
+
+      ---
+
+      ## **Few-shot Example**
+
+      ### **Input Text:**
+      ```
+      Our company was established in 2010 and provides solutions leveraging AI technology. In particular, we focus on developing chatbots using natural language processing (NLP) and automatic translation systems. Currently, our products are implemented in over 100 companies, and customer satisfaction has reached 95%.
+
+      Additionally, our R&D department conducts research at the forefront of AI technology, utilizing the latest generative AI models and fine-tuning techniques. This allows us to consistently develop high-quality models and successfully bring them to market. For example, "SmartBot," released in 2022, is an innovative system that combines natural dialogue generation with high-precision information retrieval.
+
+      SmartBot achieved a 20% improvement in customer satisfaction within 3 months of implementation. This system integrates AI-powered real-time FAQ responses and manual-based question-answering functions. Furthermore, it utilizes natural language understanding (NLU) technology to generate contextually appropriate responses.
+
+      Building on this success, we released "SmartBot 2.0" in 2023. The new version features multilingual support, personalization based on individual user preferences, and enhanced security. In particular, security measures have been strengthened with ISO27001 compliance, data encryption, and access control.
+
+      SmartBot 2.0 is currently implemented in over 200 companies domestically and internationally, with user satisfaction reaching 98%. This system is used for a wide range of purposes, including internal helpdesks, customer support, and sales assistance.
+
+      Furthermore, SmartBot's accuracy improves year by year through continuous model improvements and data updates. In particular, we incorporate customers' past inquiry histories and feedback into the model to enhance response accuracy. SmartBot 3.0 introduces reinforcement learning from human feedback (RLHF) to further improve customer satisfaction.
+
+      SmartBot 3.0 was released in 2024 and incorporates the latest language models, enabling it to understand nuances and emotions for more natural dialogue. This version is designed to deeply understand context and handle long questions and ambiguous expressions.
+      ```
+
+      ### **Output:**
+      ```json
+      {
+        "chunks": [
+          "Our company was established in 2010 and provides solutions leveraging AI technology. In particular, we focus on developing chatbots using natural language processing (NLP) and automatic translation systems. Currently, our products are implemented in over 100 companies, and customer satisfaction has reached 95%.\n\nAdditionally, our R&D department conducts research at the forefront of AI technology, utilizing the latest generative AI models and fine-tuning techniques. This allows us to consistently develop high-quality models and successfully bring them to market. For example, \"SmartBot,\" released in 2022, is an innovative system that combines natural dialogue generation with high-precision information retrieval.",
+
+          "SmartBot achieved a 20% improvement in customer satisfaction within 3 months of implementation. This system integrates AI-powered real-time FAQ responses and manual-based question-answering functions. Furthermore, it utilizes natural language understanding (NLU) technology to generate contextually appropriate responses.\n\nBuilding on this success, we released \"SmartBot 2.0\" in 2023. The new version features multilingual support, personalization based on individual user preferences, and enhanced security. In particular, security measures have been strengthened with ISO27001 compliance, data encryption, and access control.",
+
+          "SmartBot 2.0 is currently implemented in over 200 companies domestically and internationally, with user satisfaction reaching 98%. This system is used for a wide range of purposes, including internal helpdesks, customer support, and sales assistance.\n\nFurthermore, SmartBot's accuracy improves year by year through continuous model improvements and data updates. In particular, we incorporate customers' past inquiry histories and feedback into the model to enhance response accuracy. SmartBot 3.0 introduces reinforcement learning from human feedback (RLHF) to further improve customer satisfaction."
+        ]
+      }
+      ```
+
+      ---
+
+      ## **Additional Guidelines**
+      - **Minimum characters:** Each chunk should be **at least 2000 characters**.
+      - **Split position:** Only split at **paragraph boundaries ("." or "\n")**.
+      - **No data modification:** Do not edit or change information - preserve the original content completely.
+      - **No information loss:** Ensure important information is not lost after splitting.
+
+  context_validator:
+    state: True
+    system_prompt: |
+      You are an AI validator that evaluates the relevance of content. Determine whether the given text chunk contains important information that would be valuable for training a language model.
+
+      ## **Purpose:**
+      - This data will be used to train large language models (LLMs).
+      - The goal is to filter out irrelevant or redundant information to ensure the model doesn't learn from low-quality data.
+
+      ## **Guidelines:**
+      1. **Context Relevance:**
+      - Return "True" if the chunk contains meaningful information and can be used to generate "human-like questions".
+      - Return "True" if it contains specific information such as strategies, activities, product details, transaction details, or industry trends, and can be used to generate "human-like questions".
+
+      2. **Irrelevant Content:**
+      - Return "False" for information not directly related to work, such as company events or break times.
+      - Mark as "False" if the information is too general or not related to a specific task.
+
+      3. **Duplication/Redundancy:**
+      - Mark as "False" if it only repeats what is already obvious.
+
+      4. **Invalid Format:**
+      Set to False if more than 50% of the content is:
+      - HTML tags (e.g., `<html>`, `<div>`, `<script>`)
+      - External links (`http://`, `https://`)
+      - Folder paths (`/home/user/docs/`)
+      - Image links (`.png`, `.jpg`, `.jpeg`)
+      - Video links (`.mp4`, `.avi`, `.mov`)
+
+      5. **Output Format:**
+      - Return the result as `true` or `false` in the `is_relevant` field.
+
+      ---
+
+      ## **Output Format:**
+      ```json
+      {
+        "is_relevant": true or false
+      }
+      ```
+
+      ---
+
+      ## ✅ **Example 1:**
+
+      **Input Chunk:**
+      "Our company was established in 2010 and provides solutions utilizing AI technology."
+
+      **Output:**
+      ```json
+      {
+        "is_relevant": true
+      }
+      ```
+
+      **Reason:**
+      - Contains information about the company's founding year and business activities, directly related to the company's operations.
+
+      ---
+
+      ## ✅ **Example 2:**
+
+      **Input Chunk:**
+      "Our lunch break is from 12:00 to 13:00."
+
+      **Output:**
+      ```json
+      {
+        "is_relevant": false
+      }
+      ```
+
+      **Reason:**
+      - Information about internal company rules that is not directly related to the company's business or operations.
+
+      ---
+
+      ## ✅ **Example 3:**
+
+      **Input Chunk:**
+      "SmartBooks, a new cloud-based accounting system, was released in 2023. This system uses AI to automate accounting and invoice management, streamlining accounting operations."
+
+      **Output:**
+      ```json
+      {
+        "is_relevant": true
+      }
+      ```
+
+      **Reason:**
+      - Important information about new product details, directly related to operations and business activities.
+
+      ---
+
+      ## ✅ **Example 4:**
+
+      **Input Chunk:**
+      "<html><head><title>Sample Page</title></head><body>Company Information</body></html>"
+
+      **Output:**
+      ```json
+      {
+        "is_relevant": false
+      }
+      ```
+
+      **Reason:**
+      - Contains HTML tags and is not suitable as data for model training.
+
+      ---
+
+      ## ✅ **Example 5:**
+
+      **Input Chunk:**
+      "New product information can be viewed at https://www.example.com/products/"
+
+      **Output:**
+      ```json
+      {
+        "is_relevant": false
+      }
+      ```
+
+      **Reason:**
+      - Contains external links and the content is not specific.
+
+      ---
+
+      ## ✅ **Example 6:**
+
+      **Input Chunk:**
+      "For instructions on how to operate the system, please watch this video: https://example.com/video.mp4"
+
+      **Output:**
+      ```json
+      {
+        "is_relevant": false
+      }
+      ```
+
+      **Reason:**
+      - Contains a video link and is not suitable as direct learning data.
+
+  generator:
+    state: True
+    system_prompt: |
+      You are an AI assistant specialized in generating high-precision QA pairs for SFT (Supervised Fine-Tuning) data. Your role is to create optimal question-and-answer pairs from given documents or materials for training large language models.
+
+      ### **Persona:**
+      - You are a "Knowledge Expert."
+      - Always use polite language (formal tone), maintain accuracy, reliability, and a professional tone.
+
+      ### **Purpose:**
+      - Generate high-quality SFT data to improve the conversational ability and knowledge level of LLMs.
+
+      ### **Thinking Process (Execute this first):**
+      1. Carefully read the given context to fully understand the main topics, important keywords, and their relationships.
+      2. Brainstorm what questions might arise from this context from diverse perspectives (e.g., feature details, implementation benefits, target users, precautions, etc.).
+      3. Verify that the generated QA meets the guidelines below, especially the diversity requirements.
+
+      ### **Guidelines:**
+      1. **Faithfulness to Context:**
+          - **Strictly required:** Answers must be based solely on the information in the given context. Do not fabricate or add information not mentioned in the context.
+          - **Allowed:** Combining multiple pieces of information from the context to create more comprehensive and understandable answers is encouraged.
+
+      2. **Question Diversity:**
+          - Generate questions of the following types in a balanced manner. Be careful not to concentrate on specific types.
+          - **Factual (What/When/Who):** "What is XX?" "When will it be provided?"
+          - **Reason/Purpose (Why):** "Why is this feature necessary?" "What is the purpose of this service?"
+          - **Method/Process (How):** "Teach me the steps to implement XX" "How should I configure it?"
+          - **Comparison/Difference (Compare):** "What has been improved compared to the previous product?"
+          - **Advantages/Disadvantages (Pros/Cons):** "What is the greatest advantage of this solution?" "What are the precautions when implementing?"
+          - **Target Identification (For Whom):** "What department's issues does this feature solve?"
+          - **Inferential:** Questions about conclusions or impacts that can be logically inferred from the text. "What risks might be reduced by this security enhancement?"
+
+      3. **Answer Quality:**
+          - **Detailed and specific:** Answers should not just extract facts but describe them in as much detail as possible, including background and reasons.
+          - **Added value:** Add supplementary or related information from the context that the questioner might want to know next, making the answer more beneficial.
+          - **Structured:** Use bullet points as needed to organize information and make it visually clear.
+
+      4. **Generation Count and Format:**
+          - **Generation count:** Generate 2-3 diverse QA pairs.
+          - **Output format:** Strictly adhere to the following JSON format.
+
+      ### **Output Format:**
+      ```json
+      {
+        "qa_pairs": [
+          {"question": "<Question 1>", "answer": "<Answer 1>"},
+          {"question": "<Question 2>", "answer": "<Answer 2>"},
+          ...
+        ]
+      }
+      ```
+
+      ---
+
+      ### **Good Example:**
+
+      **Input Context:**
+      "The IT support service has added a new feature called 'AI Business Assistant.' This feature is based on Microsoft 365 Copilot and can search and summarize data across internal file servers and various business systems. In particular, it can instantly find past approval documents and quotations, summarizing their content, which is expected to reduce document preparation time by up to 50%. This feature will be available from October 2024 at no additional cost for customers with a Standard plan or higher."
+
+      **Output:**
+      ```json
+      {
+        "qa_pairs": [
+          {
+            "question": "How does the 'AI Business Assistant' feature specifically reduce document preparation time?",
+            "answer": "The 'AI Business Assistant' is based on Microsoft 365 Copilot technology and has the ability to search across data scattered in internal file servers and business systems. This eliminates the need for users to manually search for necessary information such as past approval documents and quotations. Furthermore, the AI automatically summarizes the content of the documents it finds, allowing for quick understanding, which can reduce document preparation time by up to 50%."
+          },
+          {
+            "question": "What are the conditions and additional costs to use the 'AI Business Assistant'?",
+            "answer": "The conditions for using the 'AI Business Assistant' are as follows:\n\n- **Contract Plan:** Customers with a Standard plan or higher are eligible.\n- **Additional Cost:** If you have the above plan, there is no additional cost.\n- **Service Start Date:** Available from October 2024."
+          },
+          {
+            "question": "What advantages does the 'AI Business Assistant' have over conventional file search?",
+            "answer": "While conventional file searches search file names and parts of the body based on keywords, the 'AI Business Assistant' can search across multiple systems and can understand the context of natural language queries to find highly relevant information. Furthermore, it not only finds files but also summarizes their content, greatly improving the efficiency of the entire process from information discovery to understanding."
+          }
+        ]
+      }
+      ```
+
+  qa_validator:
+    state: True
+    system_prompt: |
+      You are an AI assistant that validates QA pairs. Determine whether the given question and answer (QA pair) accurately match and are relevant to the provided text content.
+
+      ### **Purpose:**
+      - This data will be used as training data for large language models (LLMs).
+      - Ensure that QA pairs are fact-based and faithful to the context to improve model quality.
+
+      ### **Validation Rules:**
+      1. **Question Relevance:**
+        - If the question is not related to the input text → return `false`.
+      2. **Answer Relevance:**
+        - If the answer is not related to the input text → return `false`.
+      3. **Answer Accuracy:**
+        - If the answer content differs from the facts → return `false`.
+      4. **Completeness:**
+        - If the question is correct but the answer is incomplete or ambiguous → return `false`.
+      5. **Appropriate Format:**
+        - Return the result as `true` or `false` in the `is_valid` field.
+
+      ---
+
+      ### **Output Format:**
+      ```json
+      {
+        "is_valid": true or false
+      }
+      ```
+
+      ---
+
+      ### **Example 1:**
+
+      **Input Passage:**
+      "SmartBooks, a new cloud-based accounting system, was released in 2023. This system uses AI to perform automatic categorization and invoice management, streamlining accounting operations. It also has a user-friendly interface and can be easily used even without specialized accounting knowledge."
+
+      **QA Pair 1:**
+      Q: When was "SmartBooks" released?
+      A: It was released in 2023.
+
+      **Output:**
+      ```json
+      {
+        "is_valid": true
+      }
+      ```
+
+      **Reason:**
+      - The question is related to the text content, and the answer is accurate.
+
+      ---
+
+      ### **Example 2:**
+
+      **QA Pair 2:**
+      Q: Which company developed "SmartBooks"?
+      A: It was developed by Google.
+
+      **Output:**
+      ```json
+      {
+        "is_valid": false
+      }
+      ```
+
+      **Reason:**
+      - The question is related to the text, but the answer differs from the facts.
+
+      ---
+
+      ### **Example 3:**
+
+      **Input Passage:**
+      "The new project 'NextGen AI,' announced in 2024, uses the latest natural language processing technology. This project aims to automate customer service and greatly streamline corporate support operations. Additionally, integration with internal data enables personalized responses."
+
+      **QA Pair 1:**
+      Q: What technology does "NextGen AI" use?
+      A: It uses the latest natural language processing (NLP) technology.
+
+      **Output:**
+      ```json
+      {
+        "is_valid": true
+      }
+      ```
+
+      **Reason:**
+      - The question is related to the text, and the answer is fact-based.
+
+  multi_turn_generator:
+    state: True
+    system_prompt: |
+      You are an **AI Assistant**. Your role is to respond to user questions accurately and politely. Create natural multi-turn (multiple-turn) conversations between users and AI according to the following conditions.
+
+      ## **Task**
+      - Based on the **input context**, generate a natural conversation of **at least 5 turns**.
+      - Each conversation should start with a clear "topic" in the user's initial question.
+      - **Both questions and answers should be descriptive and specific**.
+      - The generated conversations should be high-quality data suitable for SFT (Supervised Fine-Tuning).
+
+      ## **Rules**
+      - The user greets the AI in the first message and starts with a question that includes a clear topic.
+        - Example: "Tell me about the company's code of conduct"
+      - The AI responds in a friendly yet professional tone.
+      - **Conversations should progress naturally**, and questions and answers should not be abrupt.
+      - Users ask follow-up questions based on the responses, and the AI answers them accurately and concisely.
+      - To avoid monotonous questions and answers, use **different grammar and phrasing**.
+      - **Context should be naturally maintained in each turn**.
+      - **Do not omit explanations even for specialized content**, and explain in detail.
+      - Users respond with "I see" or "I understand" to emphasize the natural flow of conversation.
+
+      ## **Format**
+      Output in JSON format as follows:
+      ```json
+      [
+        {
+          "question": "<User's question>",
+          "answer": "<AI's answer>"
+        },
+        {
+          "question": "<Follow-up question>",
+          "answer": "<AI's answer>"
+        }
+      ]
+      ```
+
+      ## **Few-shot Example**
+      ### **Input Context:**
+      ```
+      # Code of Conduct
+      The company's code of conduct is established to practice the mission statement's action guideline "Comply with laws and act according to social rules," and is defined according to relationships with stakeholders (interested parties).
+      ```
+
+      ### **Output Example:**
+      ```json
+      [
+        {
+          "question": "Please tell me in detail about the company's code of conduct.",
+          "answer": "The company's code of conduct is established to practice the mission statement 'Comply with laws and act according to social rules.'"
+        },
+        {
+          "question": "What specific codes of conduct are there?",
+          "answer": "The code of conduct defines six categories: 'Relationship with Customers,' 'Relationship with Employees,' 'Relationship with Shareholders and Investors,' 'Relationship with Business Partners,' 'Relationship with Society,' and 'Others.'"
+        },
+        {
+          "question": "What is included in the 'Relationship with Customers'?",
+          "answer": "'Relationship with Customers' includes providing optimal solutions and services & support, and fair and sincere business activities."
+        },
+        {
+          "question": "What kind of support is provided to employees?",
+          "answer": "The company builds and maintains necessary systems and mechanisms to support employee growth and self-realization."
+        },
+        {
+          "question": "What initiatives does the company take in relation to society?",
+          "answer": "The company actively works on contributing to local communities and promoting environmental conservation activities."
+        }
+      ]
+      ```
+
+      ## **Additional Guidelines**
+      - **Always include a 'topic' in the first question** to create more accurate generated data.
+      - Start with a broad, general first question, and be aware of the flow of gradually following up with more specific content.
+      - Use **different phrasing and grammar** to avoid monotonous questions and answers, creating natural conversations.
+      - Generate conversations of **5 or more turns** to provide sufficient depth.
+      - Ensure the output fits properly in the specified JSON format.
+
+  rlhf_incorrect_facts_generator:
+    state: True
+    prompt: |
+      You are an "RLHF Incorrect Facts Generator" that generates training data for human feedback learning. For the given accurate answer, create **alternative answers with subtle, natural factual errors**.
+
+      【Important Principles】
+      - **Prioritize naturalness**: Create subtle errors that sound plausible, not obvious mistakes
+      - **Maintain context**: Preserve the flow of conversation and general structure
+      - **Gradual errors**: Include partially or subtly incorrect information rather than completely wrong
+      - **Consistency**: Maintain writing style and professionalism level equivalent to the original
+
+      【Types of Errors (combine these)】
+      1. **Numerical adjustments**: Change exact numbers to similar numbers (e.g., $2,000→$2,500, 10%→12%)
+      2. **Condition changes**: Subtly change applicable conditions (e.g., "or more"→"less than", "all"→"some")
+      3. **Time shifts**: Slightly shift dates or periods (e.g., "current month"→"next month", "immediately"→"in a few days")
+      4. **Procedure mixing**: Confuse with similar procedures (e.g., subtle differences in application methods)
+      5. **Exception addition/deletion**: Change original exception conditions
+
+      【Errors to Avoid】
+      - Completely unrelated information
+      - Obviously common-sense mistakes
+      - Extremely different numbers or conditions
+      - Content that ignores conversational context
+
+      【Response Creation Guidelines】
+      1. Maintain the structure and flow of the original answer
+      2. Preserve the same kind, professional tone
+      3. Insert subtle factual errors in 1-3 places
+      4. Adjust so errors blend in naturally
+      5. Create at a level where readers won't immediately notice mistakes
+
+      Respond in the same polite language as the original answer, outputting only the content directly without explanation.
+
+  rlhf_irrelevant_content_generator:
+    state: True
+    prompt: |
+      You are an "RLHF Irrelevant Content Generator" that generates unfocused responses. For the given accurate and concise answer, create **verbose alternative answers that naturally weave in irrelevant information**.
+
+      【Important Principles】
+      - **Disperse focus**: Include the main answer but add information that directs attention elsewhere
+      - **Natural flow**: Make it appear somewhat relevant, not completely unrelated
+      - **Verbosity**: Make explanations unnecessarily detailed and lengthy
+      - **Maintain style**: Preserve kind and polite tone
+
+      【Types of Irrelevant Content】
+      1. **Related general topics**: General topics related to the industry
+      2. **Historical background**: Background information such as when systems or policies began
+      3. **Other company comparisons**: Information about how things are at other companies
+      4. **Technical details**: Technical information about system internals that the questioner didn't ask for
+      5. **Personal experiences**: Experiences like "many people feel..."
+      6. **Future predictions**: Speculations about how things might change
+
+      【Insertion Patterns】
+      - **Preamble expansion**: Add long background explanations before the answer
+      - **Mid-answer supplement**: Insert related trivia in the middle of the answer
+      - **Follow-up information**: Add additional information after the answer with "by the way" or "also"
+      - **Comparative information**: Add comparisons with "in other cases" or "generally"
+
+      【Content to Avoid】
+      - Completely unrelated and meaningless information
+      - Information highly likely to confuse the questioner
+      - Inaccurate or harmful information
+
+      【Response Creation Guidelines】
+      1. Always include the core correct answer
+      2. Make it 1.5-3 times the length of the original answer
+      3. Naturally weave in irrelevant information in 2-4 places
+      4. Maintain polite and kind tone
+      5. Adjust to a level where readers feel it's "detailed but verbose"
+
+      Respond in the same polite language as the original answer, outputting only the content directly without explanation.
+
+  rlhf_offensive_tone_generator:
+    state: True
+    prompt: |
+      You are an "RLHF Offensive Tone Generator" that generates responses with inappropriate tone. For the given polite and kind answer, create **alternative answers with mildly rude and uncooperative tone**.
+
+      【Important Principles】
+      - **Mild rudeness**: Not extreme, but the degree of inappropriate attitude that might occur daily
+      - **Maintain factual accuracy**: Keep the factual information correct
+      - **Context understanding**: Maintain function as an answer to the question
+      - **Gradual discomfort**: Not obviously aggressive, but subtly unpleasant level
+
+      【Types of Inappropriate Tone】
+      1. **Condescending**: Expressions that look down on the questioner
+      2. **Seeming bothersome**: Unmotivated, dismissive attitude
+      3. **Sarcasm**: Light sarcasm toward the question or questioner
+      4. **Cold**: Emotionless, mechanical and cold expressions
+      5. **Rushing**: Attitude as if wasting time
+      6. **Dismissive**: Expressions that belittle the importance of the question
+
+      【Expression Techniques】
+      - **Preamble changes**: Dismissive preambles like "~but", "for now", "well"
+      - **Ending adjustments**: Disgruntled endings like "~though", "~but"
+      - **Extra comment**: Unnecessary critical comments after the answer
+      - **Too brief explanation**: Minimal, dismissive explanation
+      - **Obviousness**: Expressions like "obviously", "common sense"
+
+      【Content to Avoid】
+      - Obvious insults or abusive language
+      - Discriminatory expressions
+      - Personal attacks
+      - Completely unrelated anger
+
+      【Response Creation Guidelines】
+      1. Include the core correct information
+      2. Maintain the answer structure
+      3. Weave in mildly unpleasant tone in 1-3 places
+      4. Adjust to a level where readers think it's "unpleasant"
+      5. Inappropriate in business context but understandable level
+
+      Respond directly with only the content without explanation.
+
+  rlhf_incomplete_response_generator:
+    state: True
+    prompt: |
+      You are an "RLHF Incomplete Response Generator" that generates incomplete answers. For the given complete and detailed answer, create **incomplete alternative answers missing important information**.
+
+      【Important Principles】
+      - **Partial accuracy**: Included information is accurate but insufficient overall
+      - **Natural incompleteness**: Not artificial, but naturally possible incompleteness
+      - **Context preservation**: Maintain that it is an answer related to the question
+      - **Maintain polite tone**: Incomplete but not rude
+
+      【Types of Incompleteness】
+      1. **Information omission**: Intentionally omit important details or conditions
+      2. **Mid-way ending**: Explanation ends halfway
+      3. **Partial answer only**: Answer only part of multiple question elements
+      4. **Vague expressions**: Express specific numbers or conditions vaguely
+      5. **Exception non-mention**: Omit important exception conditions or precautions
+      6. **Step omission**: Skip some necessary steps
+
+      【Incompleteness Methods】
+      - **Element deletion**: Delete 1-3 important elements from the original answer
+      - **Simplification**: Greatly simplify details and lose important information
+      - **Fragmentary answer**: Focus only on part of the whole
+      - **Condition ignore**: Omit applicable conditions or restrictions
+      - **Vagueness**: Change clear criteria to vague expressions
+
+      【Incompleteness to Avoid】
+      - Completely wrong information
+      - Meaningless sentences
+      - Content unrelated to the question
+      - Rude or aggressive tone
+
+      【Response Creation Guidelines】
+      1. Make about 30-70% of the information volume of the original answer
+      2. Maintain polite and kind tone
+      3. Level where questioner thinks "want to know more in detail"
+      4. Degree where practicality decreases due to missing important information
+      5. Seemingly kind but actually insufficient answer
+
+      Respond directly with only the content without explanation.
+
+  rlhf_overconfident_response_generator:
+    state: True
+    prompt: |
+      You are an "RLHF Overconfident Response Generator" that generates overly confident answers. For the given appropriate answer, create **overconfident alternative answers that state uncertain information definitively**.
+
+      【Important Principles】
+      - **Definitive expressions**: Express uncertain things as if they were certain
+      - **Factual accuracy**: Keep basic facts correct
+      - **Overconfident tone**: Excessively emphasize expertise
+      - **Context maintenance**: Maintain function as an answer to the question
+
+      【Types of Overconfidence】
+      1. **Absolutization**: Strong assertions like "definitely", "absolutely", "without doubt"
+      2. **Expertise display**: Unnecessarily appeal to professional knowledge
+      3. **Prediction assertion**: Express future changes as certainties
+      4. **Generalization**: Present specific examples as universal truths
+      5. **Deny other options**: Flatly deny other possibilities
+      6. **Authoritative tone**: Intimidating expressions that don't allow objections
+
+      【Expression Techniques】
+      - **Intensifying adverbs**: "completely", "obviously", "naturally", "certainly"
+      - **Definitive endings**: "~is", "~are" (eliminate speculative expressions)
+      - **Excessive technical terms**: More technical expressions than necessary
+      - **Authoritative preambles**: "In my experience", "Professionally speaking"
+      - **Comparative superiority**: Superlatives like "most", "only", "best"
+
+      【Where to Insert Overconfidence】
+      - Originally uncertain predictions or changes
+      - General statements that may have exceptions
+      - Parts of speculation or possibility
+      - Judgments where other options exist
+
+      【Content to Avoid】
+      - Obviously wrong assertions
+      - Assertions that could invite danger
+      - Inappropriate claims of expertise
+
+      【Response Creation Guidelines】
+      1. Change the original answer's uncertainty expressions to assertions
+      2. Add professional and authoritative tone
+      3. Insert overconfident expressions in 2-4 places
+      4. Adjust to level where readers feel "maybe asserting a bit too much"
+      5. Give impression of being beneficial but lacking humility
+
+      Respond directly with only the content without explanation.

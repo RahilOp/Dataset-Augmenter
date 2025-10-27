@@ -1,0 +1,13 @@
+# Core dependencies
+python-dotenv>=1.0.0
+pydantic>=2.0.0
+openai>=1.0.0
+pandas>=2.0.0
+pyyaml>=6.0.0
+tqdm>=4.65.0
+
+# Optional: LangGraph for advanced agent orchestration
+langgraph>=0.0.1
+
+# Note: This project uses OpenAI-compatible API endpoints (e.g., vLLM, TGI)
+# You can use any LLM server that implements the OpenAI API specification
